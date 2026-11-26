@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>
+  :root { --bg:#fbfbfa; --fg:#1d2327; --muted:#6b7378; --card:#fff; --line:#e3e5e6; --accent:#2a9d8f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#15181a; --fg:#e6e8e9; --muted:#9aa3a8; --card:#1d2124; --line:#2e3438; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 34px 0 12px; }
+  .muted { color: var(--muted); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 18px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .tile b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; }
+  svg.chart { width: 100%; height: auto; }
+  svg .grid { stroke: var(--line); } svg .axis { fill: var(--muted); font-size: 11px; } svg .label { font-size: 10px; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--card); cursor: pointer; user-select: none; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .wrap { overflow-x: auto; max-height: 70vh; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+  .g { display: inline-block; min-width: 22px; text-align: center; border-radius: 4px; color: #fff; font-weight: 700; }
+  .gA { background:#2a9d8f } .gB { background:#6a994e } .gC { background:#e9a23b } .gD { background:#e76f51 } .gF { background:#c1121f } .g\? { background:#888 }
+  .sev { font-weight: 600; text-transform: uppercase; font-size: 11px; }
+  .critical { color: #c1121f; } .warning { color: #d17a00; } .info { color: var(--accent); }
+  ul.findings { padding-left: 18px; } ul.findings li { margin: 4px 0; }
+  footer { margin-top: 40px; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>{{ title }}</h1>
+  <div class="muted">Generated {{ generated }} by AirSurvey {{ version }} — passive scan of beacon/probe-response data.</div>
+  {% for n in notes %}<p class="muted">{{ n }}</p>{% endfor %}
+
+  <div class="tiles">
+    <div class="tile"><span class="muted">Access point radios</span><b>{{ s.total_bss }}</b></div>
+    <div class="tile"><span class="muted">Physical APs (est.)</span><b>{{ report.physical_aps|length }}</b></div>
+    <div class="tile"><span class="muted">SSIDs</span><b>{{ s.total_ssids }}</b></div>
+    <div class="tile"><span class="muted">Hidden</span><b>{{ s.hidden }}</b></div>
+    <div class="tile"><span class="muted">Multi-AP systems</span><b>{{ report.systems|length }}</b></div>
+    {% for band, b in best.items() %}{% if b %}
+    <div class="tile"><span class="muted">Best {{ band }} channel</span><b>{{ b.channel }}</b><span class="muted">score {{ b.score }}{% if b.dfs %} · DFS{% endif %}</span></div>
+    {% endif %}{% endfor %}
+  </div>
+
+  {% if connection and connection.ssid %}
+  <h2>My connection</h2>
+  <div class="card">
+    <b>{{ connection.ssid }}</b> <span class="muted">{{ connection.bssid }}</span> · channel {{ connection.channel or '—' }} ·
+    {{ connection.rssi or '—' }} dBm · rx {{ connection.rx_rate_mbps or '—' }} / tx {{ connection.tx_rate_mbps or '—' }} Mbps ·
+    {{ connection.phy or '' }} · {{ connection.auth or '' }} / {{ connection.cipher or '' }}
+    {% if connection.ip.ipv4 %}<br><span class="muted">IP {{ connection.ip.ipv4|join(', ') }} · gateway {{ connection.ip.gateway|join(', ') }} · DNS {{ connection.ip.dns|join(', ') }}</span>{% endif %}
+  </div>
+  {% endif %}
+
+  <h2>Channels</h2>
+  <div class="grid2">
+  {% for band, svg in hills.items() %}
+    <div class="card"><h3>{{ band }}</h3>{{ svg|safe }}</div>
+  {% endfor %}
+  </div>
+
+  <h2>Breakdown</h2>
+  <div class="grid2">
+  {% for name, svg in charts.items() %}
+    <div class="card"><h3>{{ name }}</h3>{{ svg|safe }}</div>
+  {% endfor %}
+    <div class="card"><h3>Most congested channels</h3>
+      <table>{% for band, ch, score in s.most_congested %}<tr><td>{{ band }}</td><td>ch {{ ch }}</td><td class="num">{{ score }}</td></tr>{% endfor %}</table>
+    </div>
+    <div class="card"><h3>Weakest security</h3>
+      <table>{% for ssid, bssid, mode, grade in s.weakest_security %}<tr><td><span class="g g{{ grade }}">{{ grade }}</span></td><td>{{ ssid }}</td><td class="muted">{{ bssid }}</td><td>{{ mode }}</td></tr>{% endfor %}</table>
+    </div>
+  </div>
+
+  {% if findings %}
+  <h2>Findings</h2>
+  <div class="card"><ul class="findings">
+  {% for f in findings %}<li><span class="sev {{ f.severity }}">{{ f.severity }}</span> <span class="muted">[{{ f.category }}]</span> {{ f.message }}</li>{% endfor %}
+  </ul></div>
+  {% endif %}
+
+  {% if report.systems %}
+  <h2>Multi-AP / mesh systems</h2>
+  <div class="card"><table>
+    <tr><th>SSID</th><th>Vendor</th><th>Physical APs</th><th>BSSIDs</th><th>Roaming</th></tr>
+    {% for sys in report.systems %}<tr><td>{{ sys.ssid }}</td><td>{{ sys.vendor or '—' }}</td><td class="num">{{ sys.ap_groups|length }}</td><td class="num">{{ sys.bssids|length }}</td><td>{{ sys.roaming|join(', ') }}</td></tr>{% endfor %}
+  </table></div>
+  {% endif %}
+
+  <h2>All networks</h2>
+  <div class="wrap"><table id="nets">
+    <thead><tr>{% for c in columns %}<th>{{ c.title }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for r in records %}<tr>
+      {% for c in columns %}{% set v = c.getter(r) %}
+        {% if c.key == 'grade' %}<td><span class="g g{{ v }}">{{ v }}</span></td>
+        {% else %}<td class="{{ 'num' if c.numeric else '' }}">{{ '' if v is none else v }}</td>{% endif %}
+      {% endfor %}
+    </tr>{% endfor %}
+    </tbody>
+  </table></div>
+
+  <footer class="muted">Distances are rough log-distance path-loss estimates. Client devices and probe requests are not visible without monitor mode.</footer>
+</main>
+<script>
+document.querySelectorAll('#nets th').forEach((th, i) => th.addEventListener('click', () => {
+  const tb = th.closest('table').tBodies[0], rows = [...tb.rows], dir = th.dataset.dir = th.dataset.dir === 'a' ? 'd' : 'a';
+  const val = r => { const t = r.cells[i].innerText.trim(); const n = parseFloat(t); return isNaN(n) ? t.toLowerCase() : n; };
+  rows.sort((a, b) => { const x = val(a), y = val(b); return (x > y ? 1 : x < y ? -1 : 0) * (dir === 'a' ? 1 : -1); });
+  rows.forEach(r => tb.appendChild(r));
+}));
+</script>
+</body>
+</html>
