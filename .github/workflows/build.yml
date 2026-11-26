@@ -95,3 +95,4 @@ jobs:
         with:
           files: AirSurvey-windows-x64.zip
           generate_release_notes: true
+#
